@@ -132,14 +132,11 @@ const WEB_SYNC_PLANS: Record<WebSyncKind, WebSyncPlan> = {
 	timeline: {
 		label: "Home timeline",
 		accountAware: true,
-		run: (account, _options, runtime) =>
+		run: (account) =>
 			Effect.gen(function* () {
 				const result = yield* syncHomeTimelineEffect({
 					account,
-					mode:
-						!account || account === resolveDefaultSyncAccountId(runtime)
-							? "auto"
-							: "xurl",
+					mode: "xurl",
 					limit: 100,
 					maxPages: 3,
 					following: true,
@@ -162,7 +159,7 @@ const WEB_SYNC_PLANS: Record<WebSyncKind, WebSyncPlan> = {
 			Effect.gen(function* () {
 				const mentions = yield* syncMentionsEffect({
 					account,
-					mode: "auto",
+					mode: "xurl",
 					limit: 100,
 					maxPages: 3,
 					refresh: true,
@@ -218,6 +215,7 @@ const WEB_SYNC_PLANS: Record<WebSyncKind, WebSyncPlan> = {
 				const inbox = options.inbox ?? "all";
 				const result = yield* syncDirectMessagesViaCachedBirdEffect({
 					account,
+					mode: "xurl",
 					inbox,
 					limit: options.limit ?? (inbox === "requests" ? 200 : 50),
 					...(options.maxPages !== undefined
@@ -244,15 +242,13 @@ const WEB_SYNC_PLANS: Record<WebSyncKind, WebSyncPlan> = {
 function syncSavedCollection(
 	kind: "likes" | "bookmarks",
 	account: string | undefined,
-	runtime: ServerRuntimeServices,
+	_runtime: ServerRuntimeServices,
 ): Effect.Effect<WebSyncStep[], unknown> {
 	return Effect.gen(function* () {
-		const isNonDefaultAccount =
-			account !== undefined && account !== resolveDefaultSyncAccountId(runtime);
 		const result = yield* syncTimelineCollectionEffect({
 			kind,
 			account,
-			mode: isNonDefaultAccount ? "xurl" : "auto",
+			mode: "xurl",
 			limit: 100,
 			maxPages: 5,
 			refresh: true,
