@@ -215,7 +215,7 @@ const WEB_SYNC_PLANS: Record<WebSyncKind, WebSyncPlan> = {
 				const inbox = options.inbox ?? "all";
 				const result = yield* syncDirectMessagesViaCachedBirdEffect({
 					account,
-					mode: "xurl",
+					mode: inbox === "requests" ? "bird" : "xurl",
 					inbox,
 					limit: options.limit ?? (inbox === "requests" ? 200 : 50),
 					...(options.maxPages !== undefined

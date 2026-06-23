@@ -162,10 +162,10 @@ describe("web sync dispatcher", () => {
 		});
 	});
 
-	it("passes dm request sync options through to xurl mode", async () => {
+	it("passes dm request sync options through to bird mode", async () => {
 		syncDirectMessagesViaCachedBirdMock.mockResolvedValue({
 			ok: true,
-			source: "xurl",
+			source: "bird",
 			conversations: 12,
 			messages: 34,
 		});
@@ -178,7 +178,7 @@ describe("web sync dispatcher", () => {
 
 		expect(syncDirectMessagesViaCachedBirdMock).toHaveBeenCalledWith({
 			account: undefined,
-			mode: "xurl",
+			mode: "bird",
 			inbox: "requests",
 			limit: 200,
 			maxPages: 3,
@@ -189,7 +189,7 @@ describe("web sync dispatcher", () => {
 			ok: true,
 			kind: "dms",
 			summary: "Synced 34 items",
-			steps: [{ kind: "dms", count: 34, source: "xurl" }],
+			steps: [{ kind: "dms", count: 34, source: "bird" }],
 		});
 	});
 
