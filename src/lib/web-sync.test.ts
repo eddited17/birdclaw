@@ -139,7 +139,7 @@ describe("web sync dispatcher", () => {
 	it("syncs the home timeline with a live refresh and backup pass", async () => {
 		syncHomeTimelineMock.mockResolvedValue({
 			ok: true,
-			source: "xurl",
+			source: "bird",
 			count: 42,
 		});
 
@@ -147,8 +147,9 @@ describe("web sync dispatcher", () => {
 
 		expect(syncHomeTimelineMock).toHaveBeenCalledWith(
 			expect.objectContaining({
-				limit: 100,
-				mode: "xurl",
+				limit: 20,
+				maxPages: 1,
+				mode: "bird",
 				following: true,
 				refresh: true,
 			}),
@@ -158,7 +159,7 @@ describe("web sync dispatcher", () => {
 			ok: true,
 			kind: "timeline",
 			summary: "Synced 42 items",
-			steps: [{ kind: "timeline", count: 42, source: "xurl" }],
+			steps: [{ kind: "timeline", count: 42, source: "bird" }],
 		});
 	});
 
@@ -193,49 +194,31 @@ describe("web sync dispatcher", () => {
 		});
 	});
 
-	it("syncs mentions and then hydrates mention thread context", async () => {
+	it("syncs mentions without the expensive thread-context backfill", async () => {
 		syncMentionsMock.mockResolvedValue({
 			ok: true,
-			source: "xurl",
+			source: "bird",
 			count: 8,
 			partial: false,
-		});
-		syncMentionThreadsMock.mockResolvedValue({
-			ok: true,
-			source: "xurl",
-			mergedTweets: 17,
-			partial: true,
-			warnings: ["rate limited"],
 		});
 
 		const result = await runWebSync("mentions");
 
 		expect(syncMentionsMock).toHaveBeenCalledWith({
 			account: undefined,
-			mode: "xurl",
-			limit: 100,
-			maxPages: 3,
+			mode: "bird",
+			limit: 20,
+			maxPages: 1,
 			refresh: true,
 		});
-		expect(syncMentionThreadsMock).toHaveBeenCalledWith({
-			account: undefined,
-			mode: "xurl",
-			limit: 30,
-			delayMs: 1500,
-			timeoutMs: 15000,
-		});
-		expect(result.summary).toBe("Synced 25 items (partial)");
-		expect(result.steps.at(1)).toMatchObject({
-			kind: "mention-threads",
-			count: 17,
-			warnings: ["rate limited"],
-		});
+		expect(syncMentionThreadsMock).not.toHaveBeenCalled();
+		expect(result.summary).toBe("Synced 8 items");
 	});
 
 	it("syncs saved collections through the shared collection path", async () => {
 		syncTimelineCollectionMock.mockResolvedValue({
 			ok: true,
-			source: "xurl",
+			source: "bird",
 			count: 11,
 		});
 
@@ -243,9 +226,9 @@ describe("web sync dispatcher", () => {
 
 		expect(syncTimelineCollectionMock).toHaveBeenCalledWith({
 			kind: "bookmarks",
-			mode: "xurl",
-			limit: 100,
-			maxPages: 5,
+			mode: "bird",
+			limit: 20,
+			maxPages: 1,
 			refresh: true,
 			earlyStop: true,
 		});
@@ -264,18 +247,18 @@ describe("web sync dispatcher", () => {
 			kind: "likes",
 			account: "acct_studio",
 			mode: "xurl",
-			limit: 100,
-			maxPages: 5,
+			limit: 20,
+			maxPages: 1,
 			refresh: true,
 			earlyStop: true,
 		});
 	});
 
-	it("uses xurl for default-account saved collection syncs", async () => {
+	it("uses bird for default-account saved collection syncs", async () => {
 		setupDefaultAccount("acct_studio");
 		syncTimelineCollectionMock.mockResolvedValue({
 			ok: true,
-			source: "xurl",
+			source: "bird",
 			count: 7,
 		});
 
@@ -284,9 +267,9 @@ describe("web sync dispatcher", () => {
 		expect(syncTimelineCollectionMock).toHaveBeenCalledWith({
 			kind: "likes",
 			account: "acct_studio",
-			mode: "xurl",
-			limit: 100,
-			maxPages: 5,
+			mode: "bird",
+			limit: 20,
+			maxPages: 1,
 			refresh: true,
 			earlyStop: true,
 		});
@@ -380,7 +363,7 @@ describe("web sync dispatcher", () => {
 		expect(syncHomeTimelineMock).toHaveBeenCalledTimes(2);
 		expect(syncHomeTimelineMock).toHaveBeenNthCalledWith(
 			1,
-			expect.objectContaining({ account: undefined, mode: "xurl" }),
+			expect.objectContaining({ account: undefined, mode: "bird" }),
 		);
 		expect(syncHomeTimelineMock).toHaveBeenNthCalledWith(
 			2,
@@ -395,11 +378,11 @@ describe("web sync dispatcher", () => {
 		});
 	});
 
-	it("uses xurl for default-account timeline syncs", async () => {
+	it("uses bird for default-account timeline syncs", async () => {
 		setupDefaultAccount("acct_studio");
 		syncHomeTimelineMock.mockResolvedValue({
 			ok: true,
-			source: "xurl",
+			source: "bird",
 			count: 7,
 		});
 
@@ -407,9 +390,9 @@ describe("web sync dispatcher", () => {
 
 		expect(syncHomeTimelineMock).toHaveBeenCalledWith({
 			account: "acct_studio",
-			mode: "xurl",
-			limit: 100,
-			maxPages: 3,
+			mode: "bird",
+			limit: 20,
+			maxPages: 1,
 			following: true,
 			refresh: true,
 		});

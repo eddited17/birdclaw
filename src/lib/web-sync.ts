@@ -3,7 +3,6 @@ import { Effect } from "effect";
 import { maybeAutoSyncBackupEffect } from "./backup";
 import { syncDirectMessagesViaCachedBirdEffect } from "./dms-live";
 import { runEffectBackground, runEffectPromise } from "./effect-runtime";
-import { syncMentionThreadsEffect } from "./mention-threads-live";
 import { syncMentionsEffect } from "./mentions-live";
 import {
 	defaultServerRuntimeServices,
@@ -132,13 +131,13 @@ const WEB_SYNC_PLANS: Record<WebSyncKind, WebSyncPlan> = {
 	timeline: {
 		label: "Home timeline",
 		accountAware: true,
-		run: (account) =>
+		run: (account, _options, runtime) =>
 			Effect.gen(function* () {
 				const result = yield* syncHomeTimelineEffect({
 					account,
-					mode: "xurl",
-					limit: 100,
-					maxPages: 3,
+					mode: resolveDefaultAccountMode(account, runtime),
+					limit: 20,
+					maxPages: 1,
 					following: true,
 					refresh: true,
 				});
@@ -155,16 +154,16 @@ const WEB_SYNC_PLANS: Record<WebSyncKind, WebSyncPlan> = {
 	mentions: {
 		label: "Mentions",
 		accountAware: true,
-		run: (account) =>
+		run: (account, _options, runtime) =>
 			Effect.gen(function* () {
 				const mentions = yield* syncMentionsEffect({
 					account,
-					mode: "xurl",
-					limit: 100,
-					maxPages: 3,
+					mode: resolveDefaultAccountMode(account, runtime),
+					limit: 20,
+					maxPages: 1,
 					refresh: true,
 				});
-				const steps: WebSyncStep[] = [
+				return [
 					{
 						kind: "mentions",
 						label: "Mentions",
@@ -173,26 +172,6 @@ const WEB_SYNC_PLANS: Record<WebSyncKind, WebSyncPlan> = {
 						partial: readBoolean(mentions, "partial"),
 					},
 				];
-
-				const threads = yield* syncMentionThreadsEffect({
-					account,
-					mode: "xurl",
-					limit: 30,
-					delayMs: 1500,
-					timeoutMs: 15000,
-				});
-				steps.push({
-					kind: "mention-threads",
-					label: "Mention threads",
-					count: readNumber(threads, "mergedTweets"),
-					source: readString(threads, "source"),
-					partial: readBoolean(threads, "partial"),
-					warnings:
-						Array.isArray(threads.warnings) && threads.warnings.length > 0
-							? threads.warnings.map(String)
-							: undefined,
-				});
-				return steps;
 			}),
 	},
 	likes: {
@@ -215,9 +194,9 @@ const WEB_SYNC_PLANS: Record<WebSyncKind, WebSyncPlan> = {
 				const inbox = options.inbox ?? "all";
 				const result = yield* syncDirectMessagesViaCachedBirdEffect({
 					account,
-					mode: inbox === "requests" ? "bird" : "xurl",
+					mode: "bird",
 					inbox,
-					limit: options.limit ?? (inbox === "requests" ? 200 : 50),
+					limit: options.limit ?? (inbox === "requests" ? 50 : 20),
 					...(options.maxPages !== undefined
 						? { maxPages: options.maxPages }
 						: {}),
@@ -242,15 +221,15 @@ const WEB_SYNC_PLANS: Record<WebSyncKind, WebSyncPlan> = {
 function syncSavedCollection(
 	kind: "likes" | "bookmarks",
 	account: string | undefined,
-	_runtime: ServerRuntimeServices,
+	runtime: ServerRuntimeServices,
 ): Effect.Effect<WebSyncStep[], unknown> {
 	return Effect.gen(function* () {
 		const result = yield* syncTimelineCollectionEffect({
 			kind,
 			account,
-			mode: "xurl",
-			limit: 100,
-			maxPages: 5,
+			mode: resolveDefaultAccountMode(account, runtime),
+			limit: 20,
+			maxPages: 1,
 			refresh: true,
 			earlyStop: true,
 		});
@@ -263,6 +242,15 @@ function syncSavedCollection(
 			},
 		];
 	});
+}
+
+function resolveDefaultAccountMode(
+	account: string | undefined,
+	runtime: ServerRuntimeServices,
+): "bird" | "xurl" {
+	return !account || account === resolveDefaultSyncAccountId(runtime)
+		? "bird"
+		: "xurl";
 }
 
 export function performWebSyncEffect(
